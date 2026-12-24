@@ -326,6 +326,46 @@ def validate_plan(c):
                     head = n[1][0]
                     if head in ("自分", "相手", "経過カウント"):
                         errs.append(f"分類 {cname} の条件で戦況({head})を参照している")
+    # パスの静的検査: 実行時に解決できないパスを検算で弾く
+    _STAT = ("HP", "最大HP", "技術", "知性", "回復使用済み", "毒", "混乱", "暗闇")
+    _STANCE = ("なし", "攻撃力", "防御力", "ウェイト", "残りウェイト")
+    def _path_ok(segs, in_scope):
+        if not segs: return False
+        h = segs[0]
+        if len(segs) == 1:
+            return h == "経過カウント" or h in defs or (in_scope and (h in SKILL_PROPS or h in OPTIONS))
+        if len(segs) == 2:
+            if h in ("自分", "相手"): return segs[1] in _STAT
+            if h == "対象": return in_scope and (segs[1] in SKILL_PROPS or segs[1] in OPTIONS)
+            if h in c.skills: return segs[1] in SKILL_PROPS
+            return False
+        if len(segs) == 3:
+            return h in ("自分", "相手") and segs[1] == "構え" and (segs[2] in _STANCE or segs[2] in OPTIONS)
+        return False
+    def _path_walk(node, in_scope):
+        bad = []
+        if isinstance(node, (tuple, list)):
+            if isinstance(node, tuple) and node and node[0] == "path":
+                if not _path_ok(list(node[1]), in_scope):
+                    bad.append("プランのパス " + ".".join(node[1]) + " は使えません")
+                return bad
+            if isinstance(node, tuple) and node and node[0] == "set":
+                if len(node) > 3 and node[3] is not None:
+                    bad += _path_walk(node[3], True)
+                return bad
+            for x in node:
+                bad += _path_walk(x, in_scope)
+        return bad
+    _perrs = []
+    for _ast in defs.values():
+        _perrs += _path_walk(_ast, False)
+    for _cond, _skill in rules:
+        _perrs += _path_walk(_cond, False)
+    for _entries in classes.values():
+        for _cat, _cond in _entries:
+            if _cond is not None:
+                _perrs += _path_walk(_cond, True)
+    errs += list(dict.fromkeys(_perrs))
     return errs
 
 # ---------- 評価 ----------
