@@ -418,7 +418,9 @@ def eval_path(segs, ctx, skill_scope):
         if head == "相手" and rest[0] == "構え" and ctx.b.elapsed < ctx.me.confused_until:
             raise HiddenRead
         if rest == ["HP"]: return Fraction(f.hp)
-        if head == "自分" and rest == ["毒"]: return f.poison > 0
+        if rest == ["毒"]: return f.poison > 0
+        if rest == ["混乱"]: return ctx.b.elapsed < f.confused_until
+        if rest == ["暗闇"]: return ctx.b.elapsed < f.dark_until
         if rest == ["最大HP"]: return Fraction(f.hp_max_cur)
         if rest == ["技術"]: return Fraction(f.char.tech)
         if rest == ["知性"]: return Fraction(f.char.intel)
